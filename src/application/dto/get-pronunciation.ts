@@ -14,6 +14,8 @@ export interface GetPronunciationOutput {
   respelling: string;
   words: WordOutput[];
   specialSounds: SpecialSound[];
+  /** O texto com as palavras escritas errado trocadas pelas certas, ou null quando não há o que sugerir. */
+  suggestion: string | null;
   translation: string | null;
   audioUrl: string | null;
 }

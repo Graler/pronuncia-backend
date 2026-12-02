@@ -6,6 +6,7 @@ import { envSchema } from '../../src/shared/config/env';
 import { FakeAudioProvider } from '../support/fake-audio-provider';
 import { breakALeg, FakeExplainer } from '../support/fake-explainer';
 import { FakePhoneticDictionary } from '../support/fake-phonetic-dictionary';
+import { FakeSpellingSuggester } from '../support/fake-spelling-suggester';
 import { FakeTranslator } from '../support/fake-translator';
 import { FakeTutor } from '../support/fake-tutor';
 
@@ -22,6 +23,7 @@ describe('rotas da IA', () => {
     tutor = new FakeTutor('Antes de um show.');
     const adapters = {
       dictionary: new FakePhoneticDictionary({}),
+      spellingSuggester: new FakeSpellingSuggester(),
       audio: new FakeAudioProvider({}),
       translator: new FakeTranslator(),
       explainer,

@@ -21,6 +21,29 @@ describe('ClaudeExplainer', () => {
     expect(body.messages).toEqual([{ role: 'user', content: 'break a leg' }]);
   });
 
+  it('devolve a correção da frase e exige o campo no schema', async () => {
+    const claude = fakeClaude(() => claudeMessage(JSON.stringify({ ...breakALeg, correction: 'He goes to school.' })));
+    const result = await new ClaudeExplainer(api(claude.client)).explain('he go to school.');
+    expect(result?.correction).toBe('He goes to school.');
+    expect(claude.body().output_config.format.schema.required).toContain('correction');
+    expect(claude.body().system).toContain('correction');
+  });
+
+  it.each([['Break a leg.'], ['  break   a leg '], ['BREAK A LEG!']])('correção igual ao texto (%j) vira null', async correction => {
+    const claude = fakeClaude(() => claudeMessage(JSON.stringify({ ...breakALeg, correction })));
+    expect((await new ClaudeExplainer(api(claude.client)).explain('break a leg'))?.correction).toBeNull();
+  });
+
+  it('correção de enchimento ganha mais uma tentativa', async () => {
+    const answers = [
+      { ...breakALeg, correction: 'placeholder' },
+      { ...breakALeg, correction: 'Break a leg!' },
+    ];
+    const claude = fakeClaude(() => claudeMessage(JSON.stringify(answers.shift())));
+    expect(await new ClaudeExplainer(api(claude.client), () => {}).explain('break a leg')).toMatchObject({ correction: null });
+    expect(claude.fetch.urls).toHaveLength(2);
+  });
+
   it('tenta uma vez de novo quando o servidor falha', async () => {
     const claude = fakeClaude(() => claudeError(500));
     expect(await new ClaudeExplainer(api(claude.client)).explain('run')).toBeNull();

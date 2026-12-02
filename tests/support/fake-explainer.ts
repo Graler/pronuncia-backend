@@ -15,6 +15,7 @@ export const breakALeg: Explanation = {
   ],
   usageNotes: ['Informal.'],
   relatedExpressions: ['good luck'],
+  correction: null,
 };
 
 export class FakeExplainer implements Explainer {

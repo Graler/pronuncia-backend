@@ -4,6 +4,7 @@ import { Word } from './word';
 const MAX_LENGTH = 200;
 const ALLOWED_CHARS = /^[A-Za-z' \-.,!?;:]+$/;
 const WORD_SEPARATOR = /[\s.,!?;:]+/;
+const WORD_TOKEN = /[^\s.,!?;:]+/g;
 // Teclados de celular e de macOS trocam ' pelo apóstrofo tipográfico.
 const TYPOGRAPHIC_APOSTROPHES = /[‘’]/g;
 
@@ -29,6 +30,12 @@ export class Phrase {
     if (words.length === 0) throw new InvalidTextError('Digite uma palavra ou frase em inglês.');
 
     return new Phrase(text, words);
+  }
+
+  /** O texto com as palavras dos índices dados trocadas; pontuação e espaços ficam como estavam. */
+  replaceWords(replacements: ReadonlyMap<number, string>): string {
+    let index = 0;
+    return this.text.replace(WORD_TOKEN, token => replacements.get(index++) ?? token);
   }
 
   get isSingleWord(): boolean {

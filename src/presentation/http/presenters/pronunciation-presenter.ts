@@ -10,6 +10,7 @@ export function presentPronunciation(output: GetPronunciationOutput) {
         : { word: word.word, found: false },
     ),
     specialSounds: output.specialSounds.map(sound => ({ symbol: sound.symbol, hint: sound.hint })),
+    suggestion: output.suggestion,
     translation: output.translation,
     audioUrl: output.audioUrl,
   };

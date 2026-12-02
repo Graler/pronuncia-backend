@@ -13,8 +13,8 @@ API HTTP (Express + TypeScript) que recebe uma palavra ou frase em inglês e dev
 Clean Architecture + hexagonal. Siga as skills `applying-clean-architecture`, `modeling-domain-with-ddd` e `applying-solid-principles` em qualquer mudança.
 
 - `src/domain` — `Conversation`, `Phrase`, `Word`, `Phoneme`, `PhoneticTranscription`, `Syllable` e as funções puras `syllabify`, `respell` (regras da grafia portuguesa) e `toIpa`. **Toda regra fonética mora aqui**; não importa nada externo.
-- `src/application` — `GetPronunciationUseCase`, `ExplainTextUseCase`, `AskTutorUseCase` e as portas `PhoneticDictionary`, `AudioProvider`, `Translator`, `Explainer` e `Tutor`.
-- `src/infrastructure` — CMU (`resources/cmudict.dict`), dictionaryapi.dev, MyMemory, os adaptadores do Claude (`ai/`) e os decorators de cache e de reserva. Único lugar que conhece `fetch`, `node:fs` e o SDK da Anthropic (o `main` só o instancia).
+- `src/application` — `GetPronunciationUseCase`, `ExplainTextUseCase`, `AskTutorUseCase` e as portas `PhoneticDictionary`, `SpellingSuggester`, `AudioProvider`, `Translator`, `Explainer` e `Tutor`.
+- `src/infrastructure` — CMU (`resources/cmudict.dict`), `FrequencySpellingSuggester` (`resources/en_50k.txt`, CC-BY-SA-4.0), dictionaryapi.dev, MyMemory, os adaptadores do Claude (`ai/`) e os decorators de cache e de reserva. Único lugar que conhece `fetch`, `node:fs` e o SDK da Anthropic (o `main` só o instancia).
 - `src/presentation` — Express e zod.
 - `src/main/container.ts` — único lugar com `new` de infraestrutura.
 - `src/shared/config/env.ts` — único lugar que lê `process.env`.
@@ -36,3 +36,5 @@ Clean Architecture + hexagonal. Siga as skills `applying-clean-architecture`, `m
 - Schemas de saída estruturada usam `zod/v4` (exigência do helper do SDK); os de entrada seguem no `zod` 3.
 - vitest fica na versão 3 e vite na 6: as versões seguintes exigem Node 22.12+, e o Node desta máquina é 22.2.
 - TypeScript 7 não carrega `@types` automaticamente: `tsconfig.json` declara `"types": ["node"]`.
+- Sugestão de grafia (`suggestion`): o `SpellingSuggester` só age em palavra ausente do CMU, e o caso de uso só aceita candidato que o dicionário sabe pronunciar. Inicial maiúscula fora do começo da frase é nome próprio e não recebe sugestão. A falha do sugestor nunca derruba a pronúncia. O 404 `word_not_found` leva `suggestion` no corpo (tratado em `error-handler.ts`).
+- Correção pela IA (`correction` na explicação): igual ao texto, ignorando maiúscula, espaços e pontuação final, vira `null`; correção de enchimento (`isFiller`) conta como explicação incompleta.

@@ -1,6 +1,7 @@
 import { ErrorRequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { DomainError } from '../../domain/errors/domain-error';
+import { WordNotFoundError } from '../../domain/errors/pronunciation-errors';
 
 const STATUS_BY_CODE: Record<string, number> = {
   invalid_text: 400,
@@ -17,6 +18,10 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
         message: error.issues[0]?.message ?? 'Requisição inválida.',
       },
     });
+    return;
+  }
+  if (error instanceof WordNotFoundError) {
+    res.status(404).json({ error: { code: error.code, message: error.message, suggestion: error.suggestion } });
     return;
   }
   if (error instanceof DomainError) {

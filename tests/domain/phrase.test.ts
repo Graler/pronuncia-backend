@@ -16,6 +16,11 @@ describe('Phrase', () => {
     expect(Phrase.create("don't stop, mother-in-law").words.map(w => w.value)).toEqual(["don't", 'stop', 'mother-in-law']);
   });
 
+  it('troca palavras por índice mantendo pontuação e espaços', () => {
+    const phrase = Phrase.create('Wher are  you, Floripa?');
+    expect(phrase.replaceWords(new Map([[0, 'Where'], [3, 'Flora']]))).toBe('Where are  you, Flora?');
+  });
+
   it('normaliza o apóstrofo tipográfico', () => {
     expect(Phrase.create('don’t').words[0].value).toBe("don't");
   });

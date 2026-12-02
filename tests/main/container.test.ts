@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { createAdapters, describeAi } from '../../src/main/container';
 import { Conversation } from '../../src/domain/value-objects/conversation';
+import { Word } from '../../src/domain/value-objects/word';
 import { envSchema } from '../../src/shared/config/env';
 import { claudeError, claudeMessage } from '../support/fake-claude';
 import { cliOutput, fakeCommand } from '../support/fake-command';
@@ -18,6 +19,11 @@ describe('createAdapters', () => {
       ANTHROPIC_API_KEY: undefined,
       CLAUDE_MODEL: 'claude-haiku-5-5',
     });
+  });
+
+  it('sugere a grafia certa com a lista de frequência real', async () => {
+    const adapters = createAdapters(envSchema.parse({}), fakeFetch(myMemory).fn);
+    expect(await adapters.spellingSuggester.suggest(Word.create('watter'))).toContain('water');
   });
 
   it('sem chave, traduz só pelo MyMemory e deixa a IA indisponível', async () => {

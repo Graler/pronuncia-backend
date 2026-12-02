@@ -13,5 +13,6 @@ export function presentExplanation(explanation: Explanation) {
     })),
     usageNotes: [...explanation.usageNotes],
     relatedExpressions: [...explanation.relatedExpressions],
+    correction: explanation.correction,
   };
 }

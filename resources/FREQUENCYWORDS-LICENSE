@@ -1,0 +1,8 @@
+en_50k.txt: lista de frequência de palavras do inglês.
+
+Projeto: FrequencyWords, de Hermit Dave
+https://github.com/hermitdave/FrequencyWords
+Dados: legendas do OpenSubtitles (2018).
+Licença do conteúdo: Creative Commons Attribution-ShareAlike 4.0 (CC-BY-SA-4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+(o código do projeto original é MIT; este arquivo usa só o conteúdo, sem alterações.)

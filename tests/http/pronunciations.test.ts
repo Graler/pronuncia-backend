@@ -7,6 +7,7 @@ import { CmuPhoneticDictionary } from '../../src/infrastructure/dictionary/cmu-p
 import { Env } from '../../src/shared/config/env';
 import { FakeAudioProvider } from '../support/fake-audio-provider';
 import { FakeExplainer } from '../support/fake-explainer';
+import { FakeSpellingSuggester } from '../support/fake-spelling-suggester';
 import { FakeTranslator } from '../support/fake-translator';
 import { FakeTutor } from '../support/fake-tutor';
 
@@ -36,6 +37,7 @@ describe('GET /pronunciations', () => {
   const build = (dict: PhoneticDictionary = dictionary) =>
     createApp(buildContainer(env, {
       dictionary: dict,
+      spellingSuggester: new FakeSpellingSuggester({ watter: ['water'], wher: ['where'] }),
       audio,
       translator,
       explainer: new FakeExplainer(),
@@ -68,6 +70,7 @@ describe('GET /pronunciations', () => {
         },
       ],
       specialSounds: [{ symbol: 'r', hint: 'r americano: ponta da língua curvada, sem tocar o céu da boca' }],
+      suggestion: null,
       translation: 'água',
       audioUrl: WATER_US,
     });
@@ -97,7 +100,26 @@ describe('GET /pronunciations', () => {
   it('responde 404 word_not_found quando nenhuma palavra existe', async () => {
     const response = await request(app).get('/pronunciations').query({ text: 'Floripa' });
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: { code: 'word_not_found', message: 'Nenhuma palavra encontrada no dicionário.' } });
+    expect(response.body).toEqual({
+      error: { code: 'word_not_found', message: 'Nenhuma palavra encontrada no dicionário.', suggestion: null },
+    });
+  });
+
+  it('responde 404 com a forma certa quando a palavra buscada está escrita errado', async () => {
+    const response = await request(app).get('/pronunciations').query({ text: 'watter' });
+    expect(response.status).toBe(404);
+    expect(response.body.error).toMatchObject({ code: 'word_not_found', suggestion: 'water' });
+  });
+
+  it('responde 200 com a sugestão quando só parte do texto está errada', async () => {
+    const response = await request(app).get('/pronunciations').query({ text: 'wher are you' });
+    expect(response.status).toBe(200);
+    expect(response.body.suggestion).toBe('where are you');
+  });
+
+  it('responde 200 com suggestion null quando o texto está certo', async () => {
+    const response = await request(app).get('/pronunciations').query({ text: 'water' });
+    expect(response.body.suggestion).toBeNull();
   });
 
   it('responde 200 com translation null quando o tradutor falha', async () => {

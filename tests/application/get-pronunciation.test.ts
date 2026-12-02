@@ -4,12 +4,14 @@ import { InvalidTextError, WordNotFoundError } from '../../src/domain/errors/pro
 import { SPECIAL_SOUNDS } from '../../src/domain/value-objects/special-sound';
 import { FakeAudioProvider } from '../support/fake-audio-provider';
 import { FakePhoneticDictionary } from '../support/fake-phonetic-dictionary';
+import { FakeSpellingSuggester } from '../support/fake-spelling-suggester';
 import { FakeTranslator } from '../support/fake-translator';
 
 describe('GetPronunciationUseCase', () => {
   let dictionary: FakePhoneticDictionary;
   let audio: FakeAudioProvider;
   let translator: FakeTranslator;
+  let suggester: FakeSpellingSuggester;
   let useCase: GetPronunciationUseCase;
 
   beforeEach(() => {
@@ -23,10 +25,12 @@ describe('GetPronunciationUseCase', () => {
       hello: 'HH AH0 L OW1',
       self: 'S EH1 L F',
       driving: 'D R AY1 V IH0 NG',
+      flora: 'F L AO1 R AH0',
     });
     audio = new FakeAudioProvider({ where: 'https://x/where-us.mp3' });
     translator = new FakeTranslator('onde');
-    useCase = new GetPronunciationUseCase(dictionary, audio, translator);
+    suggester = new FakeSpellingSuggester({ wher: ['whir', 'where'], floripa: ['flora'], zzzz: [] });
+    useCase = new GetPronunciationUseCase(dictionary, audio, translator, suggester);
   });
 
   it('pronuncia uma palavra com tradução e áudio', async () => {
@@ -35,6 +39,7 @@ describe('GetPronunciationUseCase', () => {
       respelling: 'UÉR',
       words: [{ word: 'Where', found: true, respelling: 'UÉR', syllables: [{ text: 'UÉR', stressed: true }], ipa: 'wɛr' }],
       specialSounds: [SPECIAL_SOUNDS.r],
+      suggestion: null,
       translation: 'onde',
       audioUrl: 'https://x/where-us.mp3',
     });
@@ -77,6 +82,34 @@ describe('GetPronunciationUseCase', () => {
 
   it('lança WordNotFoundError quando nenhuma palavra existe', async () => {
     await expect(useCase.execute({ text: 'Floripa' })).rejects.toThrow(WordNotFoundError);
+  });
+
+  it('sugere a forma certa trocando só as palavras erradas, pulando candidato sem pronúncia', async () => {
+    const output = await useCase.execute({ text: 'Wher are you?' });
+    expect(output.suggestion).toBe('Where are you?');
+    expect(output.words[0]).toEqual({ word: 'Wher', found: false });
+  });
+
+  it('não consulta o sugestor quando todas as palavras existem', async () => {
+    expect((await useCase.execute({ text: 'where are you' })).suggestion).toBeNull();
+    expect(suggester.calls).toEqual([]);
+  });
+
+  it('não sugere para nome próprio no meio da frase', async () => {
+    expect((await useCase.execute({ text: 'I love Floripa' })).suggestion).toBeNull();
+    expect(suggester.calls).toEqual([]);
+  });
+
+  it('a falha do sugestor não derruba a pronúncia', async () => {
+    suggester.failing = true;
+    const output = await useCase.execute({ text: 'wher are you' });
+    expect(output.suggestion).toBeNull();
+    expect(output.respelling).toContain('ÁR');
+  });
+
+  it('quando nenhuma palavra existe, o erro carrega a sugestão', async () => {
+    await expect(useCase.execute({ text: 'wher' })).rejects.toMatchObject({ code: 'word_not_found', suggestion: 'where' });
+    await expect(useCase.execute({ text: 'zzzz' })).rejects.toMatchObject({ code: 'word_not_found', suggestion: null });
   });
 
   it('devolve translation null quando o tradutor falha', async () => {

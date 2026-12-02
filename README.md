@@ -56,8 +56,8 @@ Clean Architecture com portas e adaptadores (hexagonal). As dependências aponta
 | Camada | O que tem |
 |---|---|
 | `src/domain` | `Phrase`, `Word`, `Phoneme`, `PhoneticTranscription`, `Syllable`, `Conversation` e as funções puras `syllabify`, `respell` e `toIpa`. **Toda regra fonética mora aqui** e nada externo é importado. |
-| `src/application` | Casos de uso (`GetPronunciation`, `ExplainText`, `AskTutor`) e as portas `PhoneticDictionary`, `AudioProvider`, `Translator`, `Explainer` e `Tutor`. |
-| `src/infrastructure` | Adaptadores: CMU (`resources/cmudict.dict`), dictionaryapi.dev, MyMemory, Claude, cache e reserva. É o único lugar que conhece `fetch`, `node:fs` e o SDK da Anthropic. |
+| `src/application` | Casos de uso (`GetPronunciation`, `ExplainText`, `AskTutor`) e as portas `PhoneticDictionary`, `SpellingSuggester`, `AudioProvider`, `Translator`, `Explainer` e `Tutor`. |
+| `src/infrastructure` | Adaptadores: CMU (`resources/cmudict.dict`), a lista de frequência para sugerir a grafia certa (`resources/en_50k.txt`), dictionaryapi.dev, MyMemory, Claude, cache e reserva. É o único lugar que conhece `fetch`, `node:fs` e o SDK da Anthropic. |
 | `src/presentation` | Express, rotas, controllers e validação com zod. |
 | `src/main` | `container.ts` é o único lugar que instancia infraestrutura. |
 
@@ -140,6 +140,7 @@ e aponte o `.env` para ela: `CLAUDE_CONFIG_DIR=~/.claude-pronuncia`. Deixe vazio
   "specialSounds": [
     { "symbol": "r", "hint": "r americano: ponta da língua curvada, sem tocar o céu da boca" }
   ],
+  "suggestion": null,
   "translation": "onde você está",
   "audioUrl": null
 }
@@ -147,10 +148,11 @@ e aponte o `.env` para ela: `CLAUDE_CONFIG_DIR=~/.claude-pronuncia`. Deixe vazio
 
 - Sílaba tônica em MAIÚSCULAS; sílabas separadas por `-`, palavras por espaço.
 - Palavra fora do dicionário vem com `found: false` e aparece como foi digitada.
+- `suggestion` é o texto com as palavras escritas errado trocadas pelas certas (`wher are you` → `where are you`), ou `null` quando não há o que sugerir. O dicionário só sugere para palavras que não estão no CMU, escolhendo pela lista de frequência em `resources/en_50k.txt`, e não sugere para nome próprio no meio da frase. A tela só mostra; quem decide buscar a forma certa é o usuário.
 - `translation` vem do Claude e, quando ele falha ou está desligado, do MyMemory. É `null` quando os dois falham.
 - `audioUrl` só vem para palavra solta que tenha mp3 americano; para frases, use a voz do navegador.
 
-Erros: `{ "error": { "code": "...", "message": "..." } }`
+Erros: `{ "error": { "code": "...", "message": "..." } }`; o `word_not_found` traz também `suggestion` (a forma certa ou `null`).
 
 | status | code | quando |
 |---|---|---|
@@ -174,11 +176,12 @@ Erros: `{ "error": { "code": "...", "message": "..." } }`
       "example": "Break a leg tonight!", "exampleTranslation": "Boa sorte hoje à noite!" }
   ],
   "usageNotes": ["É informal."],
-  "relatedExpressions": ["good luck (boa sorte)"]
+  "relatedExpressions": ["good luck (boa sorte)"],
+  "correction": null
 }
 ```
 
-`literalTranslation` pode ser `null`; as listas podem vir vazias.
+`literalTranslation` pode ser `null`; as listas podem vir vazias. `correction` é a frase inteira corrigida quando o Claude acha erro de ortografia, gramática ou de uso (`he go to school` → `He goes to school`); é `null` quando o texto está certo, e também quando a correção só mudaria maiúscula, espaço ou ponto final.
 
 ### `POST /tutor/messages`
 
@@ -212,9 +215,10 @@ Cada som usa a letra portuguesa mais próxima. Sons que o português não tem fi
 ## Créditos
 
 - Fonética: [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict), com licença BSD em `resources/CMUDICT-LICENSE`.
+- Sugestão de grafia: lista de frequência do [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (legendas do OpenSubtitles), CC-BY-SA-4.0, em `resources/FREQUENCYWORDS-LICENSE`.
 - Áudio: [Free Dictionary API](https://dictionaryapi.dev/).
 - Tradução, explicação e tira-dúvidas: [Claude](https://www.anthropic.com/), com o [MyMemory](https://mymemory.translated.net/) de reserva na tradução.
 
 ## Licença
 
-[MIT](LICENSE). O dicionário CMU mantém a licença própria dele.
+[MIT](LICENSE). O dicionário CMU e a lista de frequência mantêm as licenças próprias deles.

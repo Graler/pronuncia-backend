@@ -6,6 +6,7 @@ import { Explanation } from '../application/dto/explanation';
 import { AudioProvider } from '../application/ports/audio-provider';
 import { Explainer } from '../application/ports/explainer';
 import { PhoneticDictionary } from '../application/ports/phonetic-dictionary';
+import { SpellingSuggester } from '../application/ports/spelling-suggester';
 import { Translator } from '../application/ports/translator';
 import { Tutor } from '../application/ports/tutor';
 import { AskTutorUseCase } from '../application/use-cases/ask-tutor';
@@ -25,6 +26,7 @@ import { CachingExplainer } from '../infrastructure/cache/caching-explainer';
 import { CachingTranslator } from '../infrastructure/cache/caching-translator';
 import { TtlCache } from '../infrastructure/cache/ttl-cache';
 import { CmuPhoneticDictionary } from '../infrastructure/dictionary/cmu-phonetic-dictionary';
+import { FrequencySpellingSuggester } from '../infrastructure/dictionary/frequency-spelling-suggester';
 import { FallbackTranslator } from '../infrastructure/translation/fallback-translator';
 import { MyMemoryTranslator } from '../infrastructure/translation/mymemory-translator';
 import { GetExplanationController } from '../presentation/controllers/get-explanation-controller';
@@ -37,9 +39,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 1000;
 // Vale para src/main (tsx) e dist/main (build): os dois ficam dois níveis abaixo da raiz.
 const CMUDICT_PATH = path.resolve(__dirname, '../../resources/cmudict.dict');
+const FREQUENCY_PATH = path.resolve(__dirname, '../../resources/en_50k.txt');
 
 export interface Adapters {
   dictionary: PhoneticDictionary;
+  spellingSuggester: SpellingSuggester;
   audio: AudioProvider;
   translator: Translator;
   explainer: Explainer;
@@ -87,6 +91,7 @@ export function createAdapters(env: Env, fetchFn: typeof fetch = fetch, run: Com
 
   const base = {
     dictionary: CmuPhoneticDictionary.fromFile(CMUDICT_PATH),
+    spellingSuggester: FrequencySpellingSuggester.fromFile(FREQUENCY_PATH),
     audio: new CachingAudioProvider(new DictionaryApiAudioProvider(fetchFn), new TtlCache<string | null>(cacheOptions)),
   };
 
@@ -105,7 +110,12 @@ export function createAdapters(env: Env, fetchFn: typeof fetch = fetch, run: Com
 }
 
 export function buildContainer(env: Env, adapters: Adapters = createAdapters(env)): AppDependencies {
-  const getPronunciation = new GetPronunciationUseCase(adapters.dictionary, adapters.audio, adapters.translator);
+  const getPronunciation = new GetPronunciationUseCase(
+    adapters.dictionary,
+    adapters.audio,
+    adapters.translator,
+    adapters.spellingSuggester,
+  );
   return {
     getPronunciationController: new GetPronunciationController(getPronunciation),
     getExplanationController: new GetExplanationController(new ExplainTextUseCase(adapters.explainer)),

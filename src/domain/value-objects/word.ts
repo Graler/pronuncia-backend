@@ -19,6 +19,18 @@ export class Word {
     return new Word(raw, raw.toLowerCase());
   }
 
+  get startsWithUppercase(): boolean {
+    const first = this.original.replace(/^'+/, '')[0];
+    return first !== undefined && first !== first.toLowerCase();
+  }
+
+  /** Dá ao candidato o formato de maiúsculas da palavra digitada: WATTER → WATER, Watter → Water. */
+  matchCase(candidate: string): string {
+    const letters = this.original.replace(/[^a-z]/gi, '');
+    if (letters.length > 1 && letters === letters.toUpperCase()) return candidate.toUpperCase();
+    return this.startsWithUppercase ? candidate.charAt(0).toUpperCase() + candidate.slice(1) : candidate;
+  }
+
   /** A palavra sem aspas simples nas pontas ('hello' → hello), ou null se não houver aspas para tirar. */
   withoutOuterQuotes(): Word | null {
     const trimmed = this.original.replace(/^'+|'+$/g, '');

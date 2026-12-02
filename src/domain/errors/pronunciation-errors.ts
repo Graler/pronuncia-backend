@@ -7,7 +7,10 @@ export class InvalidTextError extends DomainError {
 export class WordNotFoundError extends DomainError {
   readonly code = 'word_not_found';
 
-  constructor() {
+  constructor(
+    /** Forma certa do texto buscado, quando o dicionário a conhece. */
+    readonly suggestion: string | null = null,
+  ) {
     super('Nenhuma palavra encontrada no dicionário.');
   }
 }
