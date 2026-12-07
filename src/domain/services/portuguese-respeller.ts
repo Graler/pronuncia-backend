@@ -26,7 +26,7 @@ const CONSONANT_SPELLING: Partial<Record<Consonant, string>> = {
   CH: 'tch', JH: 'dj', SH: 'ch', ZH: 'j', NG: 'ng', W: 'u', Y: 'i', HH: 'h', TH: 'th', DH: 'dh',
 };
 
-const SPECIAL_SOUND_OF: Partial<Record<ArpabetSymbol, SpecialSoundSymbol>> = {
+export const SPECIAL_SOUND_OF: Partial<Record<ArpabetSymbol, SpecialSoundSymbol>> = {
   TH: 'th', DH: 'dh', HH: 'h', R: 'r', ER: 'r',
 };
 

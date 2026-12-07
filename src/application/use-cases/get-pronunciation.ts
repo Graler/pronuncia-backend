@@ -1,5 +1,4 @@
 import { WordNotFoundError } from '../../domain/errors/pronunciation-errors';
-import { combinePronunciations, pronounce, WordPronunciation } from '../../domain/services/pronounce';
 import { Phrase } from '../../domain/value-objects/phrase';
 import { SpecialSound } from '../../domain/value-objects/special-sound';
 import { Word } from '../../domain/value-objects/word';
@@ -8,14 +7,19 @@ import { AudioProvider } from '../ports/audio-provider';
 import { PhoneticDictionary } from '../ports/phonetic-dictionary';
 import { SpellingSuggester } from '../ports/spelling-suggester';
 import { Translator } from '../ports/translator';
+import { WordPronouncer } from '../services/word-pronouncer';
 
 export class GetPronunciationUseCase {
+  private readonly pronouncer: WordPronouncer;
+
   constructor(
-    private readonly dictionary: PhoneticDictionary,
+    dictionary: PhoneticDictionary,
     private readonly audio: AudioProvider,
     private readonly translator: Translator,
     private readonly suggester: SpellingSuggester,
-  ) {}
+  ) {
+    this.pronouncer = new WordPronouncer(dictionary);
+  }
 
   async execute(input: GetPronunciationInput): Promise<GetPronunciationOutput> {
     const phrase = Phrase.create(input.text);
@@ -57,13 +61,13 @@ export class GetPronunciationUseCase {
 
   private async firstPronounceable(word: Word): Promise<string | null> {
     for (const candidate of await this.suggester.suggest(word)) {
-      if (await this.findPronunciation(Word.create(candidate))) return word.matchCase(candidate);
+      if (await this.pronouncer.pronounce(Word.create(candidate))) return word.matchCase(candidate);
     }
     return null;
   }
 
   private async pronounceWord(word: Word): Promise<{ output: WordOutput; specialSounds: SpecialSound[] }> {
-    const pronunciation = await this.findPronunciation(word);
+    const pronunciation = (await this.pronouncer.pronounce(word))?.pronunciation;
     if (!pronunciation) return { output: { word: word.original, found: false }, specialSounds: [] };
 
     const { respelling, ipa } = pronunciation;
@@ -71,21 +75,6 @@ export class GetPronunciationUseCase {
       output: { word: word.original, found: true, respelling: respelling.text, syllables: respelling.syllables, ipa },
       specialSounds: respelling.specialSounds,
     };
-  }
-
-  /** Tenta a palavra como veio, depois sem aspas nas pontas, depois pelas partes do hífen. */
-  private async findPronunciation(word: Word): Promise<WordPronunciation | null> {
-    const transcription = await this.dictionary.lookup(word);
-    if (transcription) return pronounce(transcription);
-
-    const unquoted = word.withoutOuterQuotes();
-    if (unquoted) return this.findPronunciation(unquoted);
-
-    const parts = word.parts();
-    if (parts.length === 0) return null;
-    const pronounced = await Promise.all(parts.map(part => this.findPronunciation(part)));
-    if (pronounced.some(part => part === null)) return null;
-    return combinePronunciations(pronounced as WordPronunciation[]);
   }
 }
 

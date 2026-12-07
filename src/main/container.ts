@@ -6,20 +6,24 @@ import { Explanation } from '../application/dto/explanation';
 import { AudioProvider } from '../application/ports/audio-provider';
 import { Explainer } from '../application/ports/explainer';
 import { PhoneticDictionary } from '../application/ports/phonetic-dictionary';
+import { PronunciationCoach } from '../application/ports/pronunciation-coach';
 import { SpellingSuggester } from '../application/ports/spelling-suggester';
 import { Translator } from '../application/ports/translator';
 import { Tutor } from '../application/ports/tutor';
 import { AskTutorUseCase } from '../application/use-cases/ask-tutor';
+import { CheckSpeechUseCase } from '../application/use-cases/check-speech';
+import { CoachSpeechUseCase } from '../application/use-cases/coach-speech';
 import { ExplainTextUseCase } from '../application/use-cases/explain-text';
 import { GetPronunciationUseCase } from '../application/use-cases/get-pronunciation';
 import { ApiClaudeModel } from '../infrastructure/ai/api-claude-model';
+import { ClaudeCoach } from '../infrastructure/ai/claude-coach';
 import { ClaudeExplainer } from '../infrastructure/ai/claude-explainer';
 import { ClaudeModel } from '../infrastructure/ai/claude-model';
 import { ClaudeTranslator } from '../infrastructure/ai/claude-translator';
 import { ClaudeTutor } from '../infrastructure/ai/claude-tutor';
 import { claudeCliEnv, CliClaudeModel } from '../infrastructure/ai/cli-claude-model';
 import { CommandRunner, runCommand } from '../infrastructure/ai/run-command';
-import { UnavailableExplainer, UnavailableTutor } from '../infrastructure/ai/unavailable-ai';
+import { UnavailableCoach, UnavailableExplainer, UnavailableTutor } from '../infrastructure/ai/unavailable-ai';
 import { DictionaryApiAudioProvider } from '../infrastructure/audio/dictionary-api-audio-provider';
 import { CachingAudioProvider } from '../infrastructure/cache/caching-audio-provider';
 import { CachingExplainer } from '../infrastructure/cache/caching-explainer';
@@ -31,6 +35,8 @@ import { FallbackTranslator } from '../infrastructure/translation/fallback-trans
 import { MyMemoryTranslator } from '../infrastructure/translation/mymemory-translator';
 import { GetExplanationController } from '../presentation/controllers/get-explanation-controller';
 import { GetPronunciationController } from '../presentation/controllers/get-pronunciation-controller';
+import { PostSpeechCheckController } from '../presentation/controllers/post-speech-check-controller';
+import { PostSpeechTipsController } from '../presentation/controllers/post-speech-tips-controller';
 import { PostTutorMessageController } from '../presentation/controllers/post-tutor-message-controller';
 import { claudeLogin, Env, systemEnv } from '../shared/config/env';
 import { AppDependencies } from './app';
@@ -48,6 +54,7 @@ export interface Adapters {
   translator: Translator;
   explainer: Explainer;
   tutor: Tutor;
+  coach: PronunciationCoach;
 }
 
 function createClaudeModel(env: Env, fetchFn: typeof fetch, run: CommandRunner): ClaudeModel | null {
@@ -97,7 +104,7 @@ export function createAdapters(env: Env, fetchFn: typeof fetch = fetch, run: Com
 
   const claude = createClaudeModel(env, fetchFn, run);
   if (!claude) {
-    return { ...base, translator: myMemory, explainer: new UnavailableExplainer(), tutor: new UnavailableTutor() };
+    return { ...base, translator: myMemory, explainer: new UnavailableExplainer(), tutor: new UnavailableTutor(), coach: new UnavailableCoach() };
   }
 
   return {
@@ -106,6 +113,7 @@ export function createAdapters(env: Env, fetchFn: typeof fetch = fetch, run: Com
     translator: new FallbackTranslator(cachedTranslator(new ClaudeTranslator(claude)), myMemory),
     explainer: new CachingExplainer(new ClaudeExplainer(claude), new TtlCache<Explanation>(cacheOptions)),
     tutor: new ClaudeTutor(claude),
+    coach: new ClaudeCoach(claude),
   };
 }
 
@@ -120,5 +128,7 @@ export function buildContainer(env: Env, adapters: Adapters = createAdapters(env
     getPronunciationController: new GetPronunciationController(getPronunciation),
     getExplanationController: new GetExplanationController(new ExplainTextUseCase(adapters.explainer)),
     postTutorMessageController: new PostTutorMessageController(new AskTutorUseCase(adapters.tutor)),
+    postSpeechCheckController: new PostSpeechCheckController(new CheckSpeechUseCase(adapters.dictionary)),
+    postSpeechTipsController: new PostSpeechTipsController(new CoachSpeechUseCase(adapters.dictionary, adapters.coach)),
   };
 }

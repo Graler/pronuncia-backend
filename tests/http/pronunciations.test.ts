@@ -6,6 +6,7 @@ import { buildContainer } from '../../src/main/container';
 import { CmuPhoneticDictionary } from '../../src/infrastructure/dictionary/cmu-phonetic-dictionary';
 import { Env } from '../../src/shared/config/env';
 import { FakeAudioProvider } from '../support/fake-audio-provider';
+import { FakeCoach } from '../support/fake-coach';
 import { FakeExplainer } from '../support/fake-explainer';
 import { FakeSpellingSuggester } from '../support/fake-spelling-suggester';
 import { FakeTranslator } from '../support/fake-translator';
@@ -42,6 +43,7 @@ describe('GET /pronunciations', () => {
       translator,
       explainer: new FakeExplainer(),
       tutor: new FakeTutor(),
+      coach: new FakeCoach(),
     }), { frontendOrigin: env.FRONTEND_ORIGIN });
 
   beforeEach(() => {

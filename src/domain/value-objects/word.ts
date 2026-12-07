@@ -19,6 +19,11 @@ export class Word {
     return new Word(raw, raw.toLowerCase());
   }
 
+  /** Como `create`, mas devolve null em vez de lançar: para o que veio de fora e pode não ser uma palavra. */
+  static tryCreate(raw: string): Word | null {
+    return WORD_PATTERN.test(raw) && HAS_LETTER.test(raw) ? new Word(raw, raw.toLowerCase()) : null;
+  }
+
   get startsWithUppercase(): boolean {
     const first = this.original.replace(/^'+/, '')[0];
     return first !== undefined && first !== first.toLowerCase();

@@ -30,6 +30,7 @@ Este repositório é o **backend**. A tela que consome esta API está em [Graler
 - **Tradução**, feita pelo Claude e, se ele falhar ou estiver desligado, pelo MyMemory.
 - **Áudio** em mp3 americano para palavras soltas; para frases, o frontend usa a voz do navegador.
 - **Com IA ligada:** explicação detalhada (sentidos, exemplos, dicas de uso) e um chat tira-dúvidas sobre o texto buscado.
+- **Treino de fala:** o frontend ouve o aluno e este servidor confere palavra por palavra, apontando a sílaba errada na grafia aportuguesada; com a IA ligada, acrescenta uma dica de como falar.
 
 > A grafia é **determinística**: nasce de regras escritas no domínio, em cima do dicionário CMU. A IA nunca escreve a pronúncia, só traduz, explica e conversa.
 
@@ -56,7 +57,7 @@ Clean Architecture com portas e adaptadores (hexagonal). As dependências aponta
 | Camada | O que tem |
 |---|---|
 | `src/domain` | `Phrase`, `Word`, `Phoneme`, `PhoneticTranscription`, `Syllable`, `Conversation` e as funções puras `syllabify`, `respell` e `toIpa`. **Toda regra fonética mora aqui** e nada externo é importado. |
-| `src/application` | Casos de uso (`GetPronunciation`, `ExplainText`, `AskTutor`) e as portas `PhoneticDictionary`, `SpellingSuggester`, `AudioProvider`, `Translator`, `Explainer` e `Tutor`. |
+| `src/application` | Casos de uso (`GetPronunciation`, `ExplainText`, `AskTutor`, `CheckSpeech`, `CoachSpeech`) e as portas `PhoneticDictionary`, `SpellingSuggester`, `AudioProvider`, `Translator`, `Explainer`, `Tutor` e `PronunciationCoach`. |
 | `src/infrastructure` | Adaptadores: CMU (`resources/cmudict.dict`), a lista de frequência para sugerir a grafia certa (`resources/en_50k.txt`), dictionaryapi.dev, MyMemory, Claude, cache e reserva. É o único lugar que conhece `fetch`, `node:fs` e o SDK da Anthropic. |
 | `src/presentation` | Express, rotas, controllers e validação com zod. |
 | `src/main` | `container.ts` é o único lugar que instancia infraestrutura. |
@@ -204,7 +205,52 @@ O servidor não guarda a conversa: mande o histórico a cada pergunta. São até
 | 400 | `invalid_text` | mesmo critério de `/pronunciations` |
 | 400 | `invalid_conversation` | conversa fora das regras acima |
 | 413 | `payload_too_large` | corpo acima de 256 kB |
-| 503 | `ai_unavailable` | IA desligada, ou não respondeu (o motivo aparece no terminal do backend) |
+| 503 | `ai_unavailable` | IA desligada, ou não respondeu (o motivo aparece no terminal do backend); vale para `/speech-tips` |
+
+### `POST /speech-checks`
+
+Confere o que o reconhecedor de voz do navegador ouviu com o texto que o aluno devia dizer.
+
+```json
+{ "text": "think about water", "heard": "sink about uh" }
+```
+
+`200`
+
+```json
+{
+  "text": "think about water",
+  "heard": "sink about uh",
+  "correct": 1,
+  "total": 3,
+  "words": [
+    { "word": "think", "status": "mispronounced",
+      "expected": { "respelling": "THÍNK", "syllables": [{ "text": "THÍNK", "stressed": true, "wrong": true }], "ipa": "θɪŋk" },
+      "heard": { "word": "sink", "respelling": "SÍNK", "ipa": "sɪŋk" },
+      "hints": ["\"th\": língua entre os dentes, sopro sem voz"] },
+    { "word": "about", "status": "correct", "expected": { "...": "..." }, "heard": null, "hints": [] }
+  ],
+  "extra": []
+}
+```
+
+- `status`: `correct`, `mispronounced` (a fala virou outra palavra) ou `missing` (não foi dita). Palavras diferentes com os mesmos sons (`their` / `there`) contam como `correct`.
+- `expected` é `null` quando a palavra não está no dicionário; `heard.respelling` e `heard.ipa` são `null` quando a palavra ouvida não está (ou não é palavra, como um dígito). Nesse caso todas as sílabas vêm com `wrong: true`.
+- `wrong` marca as sílabas em que algum som saiu diferente; `hints` são dicas das regras (som especial trocado, sílaba forte em outra posição).
+- `extra`: palavras ditas que não estavam no texto.
+- `text` segue as regras de `/pronunciations`; `heard` aceita até 400 caracteres e não pode ficar vazio (`400 invalid_text`, "Não ouvi nada.").
+
+### `POST /speech-tips`
+
+Uma dica do Claude, em pt-BR, para cada palavra que saiu errada.
+
+```json
+{ "text": "think about water", "mistakes": [{ "word": "think", "heard": "sink" }] }
+```
+
+`200`: `{ "tips": [{ "word": "think", "tip": "Ponha a ponta da língua entre os dentes e sopre." }] }`
+
+São de 1 a 20 erros, e cada `word` precisa estar no `text`. O servidor recalcula o IPA; a dica usa só o IPA, nunca a grafia aportuguesada. Sem IA, responde `503 ai_unavailable` e a tela segue só com as dicas de `hints`.
 
 ### `GET /health` → `{ "status": "ok" }`
 

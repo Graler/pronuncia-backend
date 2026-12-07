@@ -4,6 +4,7 @@ import { createApp } from '../../src/main/app';
 import { buildContainer } from '../../src/main/container';
 import { envSchema } from '../../src/shared/config/env';
 import { FakeAudioProvider } from '../support/fake-audio-provider';
+import { FakeCoach } from '../support/fake-coach';
 import { breakALeg, FakeExplainer } from '../support/fake-explainer';
 import { FakePhoneticDictionary } from '../support/fake-phonetic-dictionary';
 import { FakeSpellingSuggester } from '../support/fake-spelling-suggester';
@@ -28,6 +29,7 @@ describe('rotas da IA', () => {
       translator: new FakeTranslator(),
       explainer,
       tutor,
+      coach: new FakeCoach(),
     };
     app = createApp(buildContainer(env, adapters), { frontendOrigin: env.FRONTEND_ORIGIN });
   });

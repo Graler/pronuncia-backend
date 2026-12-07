@@ -33,6 +33,7 @@ describe('createAdapters', () => {
     expect(await adapters.translator.translate('where')).toBe('literal');
     expect(await adapters.explainer.explain('where')).toBeNull();
     expect(await adapters.tutor.reply('where', conversation)).toBeNull();
+    expect(await adapters.coach.tips('think', [{ word: 'think', ipa: null, heard: 'sink', heardIpa: null }])).toBeNull();
     expect(fetch.urls).toHaveLength(1);
     expect(fetch.urls[0]).toContain('mymemory');
   });
@@ -42,6 +43,16 @@ describe('createAdapters', () => {
     const adapters = createAdapters(envSchema.parse({ ANTHROPIC_API_KEY: 'chave' }), fetch.fn);
 
     expect(await adapters.translator.translate('where')).toBe('natural');
+    expect(fetch.urls[0]).toContain('/v1/messages');
+  });
+
+  it('com chave, as dicas de fala vêm do Claude', async () => {
+    const fetch = fakeFetch(() => claudeMessage('{"tips":[{"word":"think","tip":"Língua entre os dentes."}]}'));
+    const adapters = createAdapters(envSchema.parse({ ANTHROPIC_API_KEY: 'chave' }), fetch.fn);
+
+    expect(await adapters.coach.tips('think', [{ word: 'think', ipa: null, heard: 'sink', heardIpa: null }])).toEqual([
+      { word: 'think', tip: 'Língua entre os dentes.' },
+    ]);
     expect(fetch.urls[0]).toContain('/v1/messages');
   });
 

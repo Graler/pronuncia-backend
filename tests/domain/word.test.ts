@@ -14,4 +14,10 @@ describe('Word', () => {
     expect(Word.create('Floripa').startsWithUppercase).toBe(true);
     expect(Word.create('floripa').startsWithUppercase).toBe(false);
   });
+
+  it('tryCreate devolve a palavra válida ou null, sem lançar', () => {
+    expect(Word.tryCreate('Water')?.value).toBe('water');
+    expect(Word.tryCreate('2')).toBeNull();
+    expect(Word.tryCreate('água')).toBeNull();
+  });
 });

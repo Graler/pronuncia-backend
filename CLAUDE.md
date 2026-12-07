@@ -1,6 +1,6 @@
 # API de pronúncia
 
-API HTTP (Express + TypeScript) que recebe uma palavra ou frase em inglês e devolve a pronúncia americana escrita com letras do português (`water` → `UÓ-rer`), IPA, legenda de sons especiais, tradução e o mp3 americano. Com IA (Claude), também explica o texto e tira dúvidas em um chat. Contrato em [README.md](README.md); design em `../docs/superpowers/specs/2026-11-19-pronuncia-design.md` e `2026-11-30-tradutor-ia-design.md`.
+API HTTP (Express + TypeScript) que recebe uma palavra ou frase em inglês e devolve a pronúncia americana escrita com letras do português (`water` → `UÓ-rer`), IPA, legenda de sons especiais, tradução e o mp3 americano. Com IA (Claude), também explica o texto e tira dúvidas em um chat. Contrato em [README.md](README.md); design em `../docs/superpowers/specs/2026-11-19-pronuncia-design.md`, `2026-11-30-tradutor-ia-design.md` e `2026-12-07-treino-de-fala-design.md`.
 
 ## Comandos
 
@@ -12,8 +12,8 @@ API HTTP (Express + TypeScript) que recebe uma palavra ou frase em inglês e dev
 
 Clean Architecture + hexagonal. Siga as skills `applying-clean-architecture`, `modeling-domain-with-ddd` e `applying-solid-principles` em qualquer mudança.
 
-- `src/domain` — `Conversation`, `Phrase`, `Word`, `Phoneme`, `PhoneticTranscription`, `Syllable` e as funções puras `syllabify`, `respell` (regras da grafia portuguesa) e `toIpa`. **Toda regra fonética mora aqui**; não importa nada externo.
-- `src/application` — `GetPronunciationUseCase`, `ExplainTextUseCase`, `AskTutorUseCase` e as portas `PhoneticDictionary`, `SpellingSuggester`, `AudioProvider`, `Translator`, `Explainer` e `Tutor`.
+- `src/domain` — `Conversation`, `Phrase`, `Word`, `Phoneme`, `PhoneticTranscription`, `Syllable`, `Transcript` (o que o aluno falou) e as funções puras `syllabify`, `respell` (regras da grafia portuguesa), `toIpa`, `alignWords`, `diffPhonemes` e `speechHints` (treino de fala). **Toda regra fonética mora aqui**; não importa nada externo.
+- `src/application` — `GetPronunciationUseCase`, `ExplainTextUseCase`, `AskTutorUseCase`, `CheckSpeechUseCase`, `CoachSpeechUseCase`, o `WordPronouncer` (acha a pronúncia de uma palavra; a busca e a conferência da fala o dividem) e as portas `PhoneticDictionary`, `SpellingSuggester`, `AudioProvider`, `Translator`, `Explainer`, `Tutor` e `PronunciationCoach`.
 - `src/infrastructure` — CMU (`resources/cmudict.dict`), `FrequencySpellingSuggester` (`resources/en_50k.txt`, CC-BY-SA-4.0), dictionaryapi.dev, MyMemory, os adaptadores do Claude (`ai/`) e os decorators de cache e de reserva. Único lugar que conhece `fetch`, `node:fs` e o SDK da Anthropic (o `main` só o instancia).
 - `src/presentation` — Express e zod.
 - `src/main/container.ts` — único lugar com `new` de infraestrutura.
@@ -38,3 +38,4 @@ Clean Architecture + hexagonal. Siga as skills `applying-clean-architecture`, `m
 - TypeScript 7 não carrega `@types` automaticamente: `tsconfig.json` declara `"types": ["node"]`.
 - Sugestão de grafia (`suggestion`): o `SpellingSuggester` só age em palavra ausente do CMU, e o caso de uso só aceita candidato que o dicionário sabe pronunciar. Inicial maiúscula fora do começo da frase é nome próprio e não recebe sugestão. A falha do sugestor nunca derruba a pronúncia. O 404 `word_not_found` leva `suggestion` no corpo (tratado em `error-handler.ts`).
 - Correção pela IA (`correction` na explicação): igual ao texto, ignorando maiúscula, espaços e pontuação final, vira `null`; correção de enchimento (`isFiller`) conta como explicação incompleta.
+- Treino de fala (`POST /speech-checks`, `/speech-tips`): o reconhecedor devolve palavras, não fonemas, então o erro só aparece quando a fala vira **outra palavra**; o servidor compara os fonemas do CMU das duas e marca as sílabas da grafia aportuguesada. Palavras com os mesmos fonemas contam como certas. A dica do Claude (`ClaudeCoach`) usa só IPA, e o servidor recalcula o IPA em vez de confiar no cliente; a palavra do erro precisa estar no texto estudado.
